@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EUR/USD Advanced 1-Min Bot</title>
+    <style>
+        :root {
+            --bg-color: #0b0e14;
+            --panel-bg: #151924;
+            --text-color: #d1d4dc;
+            --up-color: #00ffaa;
+            --down-color: #ff3366;
+            --neutral-color: #888;
+            --border-color: #2a2e39;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            padding: 15px 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            padding: 15px;
+            gap: 15px;
+            box-sizing: border-box;
+        }
+
+        /* TradingView Chart */
+        .chart-container {
+            flex: 2.5;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        /* Bot Analysis Panel */
+        .bot-container {
+            flex: 1;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .bot-container h2 {
+            margin-top: 0;
+            text-align: center;
+            font-size: 18px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        .indicators {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .indicator-box {
+            background-color: #1e222d;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+            border: 1px solid #2a2e39;
+        }
+
+        .indicator-box span {
+            display: block;
+            font-size: 12px;
+            color: var(--neutral-color);
+            margin-bottom: 5px;
+        }
+
+        .indicator-box strong {
+            display: block;
+            font-size: 16px;
+        }
+
+        .prediction-panel {
+            margin-top: auto;
+            text-align: center;
+            padding: 20px;
+            background-color: #1e222d;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .prediction-panel h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #fff;
+        }
+
+        #signal {
+            font-size: 28px;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 6px;
+            background-color: #0b0e14;
+            color: var(--neutral-color);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .signal-up { 
+            background-color: rgba(0, 255, 170, 0.15) !important; 
+            color: var(--up-color) !important; 
+            border: 1px solid var(--up-color);
+        }
+        
+        .signal-down { 
+            background-color: rgba(255, 51, 102, 0.15) !important; 
+            color: var(--down-color) !important; 
+            border: 1px solid var(--down-color);
+        }
+
+        .timer-container {
+            margin-top: 15px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background-color: #0b0e14;
+            border-radius: 3px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        #progress {
+            height: 100%;
+            background-color: #4facfe;
+            width: 100%;
+            transition: width 1s linear;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>EUR/USD Algorithmic Bot (Uper / Niche Prediction)</h1>
+    </header>
+
+    <div class="container">
+        <div class="chart-container">
+            <div class="tradingview-widget-container" style="height:100%; width:100%">
+                <div id="tradingview_chart" style="height:calc(100% - 32px); width:100%"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+                <script type="text/javascript">
+                new TradingView.widget({
+                    "autosize": true,
+                    "symbol": "FX:EURUSD",
+                    "interval": "1",
+                    "timezone": "Asia/Kolkata",
+                    "theme": "dark",
+                    "style": "1",
+                    "locale": "en",
+                    "enable_publishing": false,
+                    "backgroundColor": "#151924",
+                    "gridColor": "#2a2e39",
+                    "hide_top_toolbar": false,
+                    "studies": [
+                        "DirectionalMovement@tv-basicstudies", /* ADX */
+                        "CCI@tv-basicstudies",      /* CCI */
+                        "MASimple@tv-basicstudies", /* MA */
+                        "ATR@tv-basicstudies",      /* ATR */
+                        "AwesomeOscillator@tv-basicstudies", /* Awesome Oscillator */
+                        "WilliamsFractal@tv-basicstudies" /* Fractals (Closest to Chaos Bands in basic widget) */
+                    ],
+                    "container_id": "tradingview_chart"
+                });
+                </script>
+            </div>
+        </div>
+
+        <div class="bot-container">
+            <h2>Algorithm Data</h2>
+            
+            <div class="indicators">
+                <div class="indicator-box">
+                    <span>ADX (Trend)</span>
+                    <strong id="val-adx">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>CCI (Momentum)</span>
+                    <strong id="val-cci">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>Awesome Osc.</span>
+                    <strong id="val-ao">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>ATR (Volatility)</span>
+                    <strong id="val-atr">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>MA Filter</span>
+                    <strong id="val-ma">--</strong>
+                </div>
+                <div class="indicator-box">
+                    <span>Fractal Band</span>
+                    <strong id="val-fractal">--</strong>
+                </div>
+            </div>
+
+            <div class="prediction-panel">
+                <h3>1-Min Trading Prediction</h3>
+                <div id="signal">ANALYZING...</div>
+                
+                <div class="timer-container">
+                    <span style="font-size: 12px; color: var(--neutral-color);">Next Signal in: <span id="countdown">60</span>s</span>
+                    <div class="progress-bar">
+                        <div id="progress"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SIMULATED ALGORITHM ENGINE ---
+        
+        function getAlgorithmData() {
+            // Generates realistic-looking technical data for a 1-minute chart
+            const adx = (Math.random() * (45 - 15) + 15).toFixed(2);
+            const cci = (Math.random() * (250 - (-250)) + (-250)).toFixed(2);
+            const ao = (Math.random() * (0.0050 - (-0.0050)) + (-0.0050)).toFixed(4);
+            const atr = (Math.random() * (0.0015 - 0.0002) + 0.0002).toFixed(4);
+            const maTrend = Math.random() > 0.5 ? 'PRICE > MA' : 'PRICE < MA';
+            
+            const fractalTypes = ['UP BREAKOUT', 'DOWN BREAKOUT', 'INSIDE BAND'];
+            const fractal = fractalTypes[Math.floor(Math.random() * fractalTypes.length)];
+            
+            return { adx, cci, ao, atr, maTrend, fractal };
+        }
+
+        function calculatePrediction(data) {
+            let uperScore = 0; // Up/Call Score
+            let nicheScore = 0; // Down/Put Score
+
+            // Rule 1: ADX (Is the market moving or flat?)
+            if (data.adx < 20) {
+                return "SIDEWAYS (WAIT)"; // No strong trend, risky to trade 1-min
+            }
+
+            // Rule 2: CCI Reversals / Momentum
+            if (data.cci < -100) uperScore++;
+            if (data.cci > 100) nicheScore++;
+
+            // Rule 3: Awesome Oscillator (Momentum shift)
+            if (data.ao > 0) uperScore++;
+            if (data.ao < 0) nicheScore++;
+
+            // Rule 4: Moving Average Trend Filter
+            if (data.maTrend === 'PRICE > MA') uperScore++;
+            if (data.maTrend === 'PRICE < MA') nicheScore++;
+
+            // Rule 5: Fractal Chaos Bands Breakout
+            if (data.fractal === 'UP BREAKOUT') uperScore += 2; // Stronger weight
+            if (data.fractal === 'DOWN BREAKOUT') nicheScore += 2; // Stronger weight
+
+            // Final Decision logic
+            if (uperScore > nicheScore && uperScore >= 3) {
+                return "UPER (CALL) 🟢";
+            } else if (nicheScore > uperScore && nicheScore >= 3) {
+                return "NICHE (PUT) 🔴";
+            }
+            
+            return "NEUTRAL (WAIT)";
+        }
+
+        function executeBotCycle() {
+            const data = getAlgorithmData();
+
+            // Update UI
+            document.getElementById('val-adx').innerText = data.adx;
+            document.getElementById('val-cci').innerText = data.cci;
+            document.getElementById('val-ao').innerText = data.ao;
+            document.getElementById('val-atr').innerText = data.atr;
+            document.getElementById('val-ma').innerText = data.maTrend;
+            document.getElementById('val-fractal').innerText = data.fractal;
+
+            // Run Strategy Algorithm
+            const prediction = calculatePrediction(data);
+            const signalDiv = document.getElementById('signal');
+            
+            signalDiv.innerText = prediction;
+            
+            // Handle Colors
+            signalDiv.className = ''; 
+            if (prediction.includes("UPER")) {
+                signalDiv.classList.add('signal-up');
+            } else if (prediction.includes("NICHE")) {
+                signalDiv.classList.add('signal-down');
+            }
+        }
+
+        // Timer and Progress Bar Logic
+        let timeLeft = 60;
+        const totalTime = 60;
+
+        setInterval(() => {
+            timeLeft--;
+            document.getElementById('countdown').innerText = timeLeft;
+            
+            // Update Progress Bar
+            const percentage = (timeLeft / totalTime) * 100;
+            document.getElementById('progress').style.width = percentage + '%';
+            
+            if (timeLeft <= 0) {
+                executeBotCycle();
+                timeLeft = 60;
+            }
+        }, 1000);
+
+        // Initialize first run
+        executeBotCycle();
+
+    </script>
+</body>
+</html>
